@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   BellRing,
   BookOpen,
@@ -15,6 +16,13 @@ import { apiFetch, type AuthUser } from '../authApi';
 import { AIAssistPanel } from '../components/AIAssistPanel';
 import { AuditTrailPanel } from '../components/AuditTrailPanel';
 import { ConsentReminderModal } from '../components/ConsentReminderModal';
+import { AwareRadialGauge, AwareStackedBar } from '../components/DashboardCharts';
+import {
+  AnimatedListItem,
+  AnimatedMetricCard,
+  AnimatedNumber,
+  SkeletonMetricGrid,
+} from '../components/MotionPrimitives';
 import { TraceabilityView } from '../components/TraceabilityView';
 import type {
   ConsentRecordItem,
@@ -445,30 +453,33 @@ export function StewardshipWorkspace({
           <div className="reviewGrid">
             <div className="reviewList" style={{ maxHeight: 380, overflowY: 'auto' }}>
               {filteredAlerts.length ? (
-                filteredAlerts.map((a) => (
-                  <div
-                    key={a.alert_id}
-                    className={`reviewItem ${a.status === 'OPEN' ? 'reviewPending' : ''}`}
-                    style={{
-                      cursor: 'pointer',
-                      borderColor: selectedAlert?.alert_id === a.alert_id ? 'var(--green)' : undefined,
-                    }}
-                    onClick={() => setSelectedAlert(a)}
-                  >
-                    <span className="statusPill">{a.severity}</span>
-                    <div>
-                      <strong>
-                        {a.rule_code} · Rx #{a.prescription_id}
-                      </strong>
-                      <small style={{ display: 'block', marginTop: 2 }}>{a.message}</small>
-                      {a.disposition_outcome && (
-                        <span className="reviewOutcome">
-                          Disposition: <b>{a.disposition_outcome}</b> · {a.disposition_reason}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))
+                <AnimatePresence mode="popLayout">
+                  {filteredAlerts.map((a) => (
+                    <AnimatedListItem
+                      itemKey={a.alert_id}
+                      key={a.alert_id}
+                      className={`reviewItem ${a.status === 'OPEN' ? 'reviewPending' : ''}`}
+                      style={{
+                        cursor: 'pointer',
+                        borderColor: selectedAlert?.alert_id === a.alert_id ? 'var(--green)' : undefined,
+                      }}
+                      onClick={() => setSelectedAlert(a)}
+                    >
+                      <span className="statusPill">{a.severity}</span>
+                      <div>
+                        <strong>
+                          {a.rule_code} · Rx #{a.prescription_id}
+                        </strong>
+                        <small style={{ display: 'block', marginTop: 2 }}>{a.message}</small>
+                        {a.disposition_outcome && (
+                          <span className="reviewOutcome">
+                            Disposition: <b>{a.disposition_outcome}</b> · {a.disposition_reason}
+                          </span>
+                        )}
+                      </div>
+                    </AnimatedListItem>
+                  ))}
+                </AnimatePresence>
               ) : (
                 <div className="emptyState">
                   <span>
@@ -656,8 +667,10 @@ export function StewardshipWorkspace({
         )}
       </div>
 
-      {/* AWaRe bar + 5 KPIs */}
-      {metrics && (
+      {/* AWaRe bar + Radial Gauge + 5 Animated KPIs */}
+      {!metrics ? (
+        <SkeletonMetricGrid count={4} />
+      ) : (
         <section className="panel">
           <div className="panelHead">
             <div>
@@ -667,25 +680,38 @@ export function StewardshipWorkspace({
             <small className="muted">Evaluated {new Date(metrics.evaluated_at).toLocaleString()}</small>
           </div>
 
-          <div className="awareBar" style={{ marginTop: 14 }}>
-            <div style={{ width: `${metrics.aware_breakdown.access_percentage}%`, background: '#16a34a' }}>
-              {metrics.aware_breakdown.access_percentage > 8 ? `Access ${metrics.aware_breakdown.access_percentage}%` : ''}
-            </div>
-            <div style={{ width: `${metrics.aware_breakdown.watch_percentage}%`, background: '#f59e0b' }}>
-              {metrics.aware_breakdown.watch_percentage > 8 ? `Watch ${metrics.aware_breakdown.watch_percentage}%` : ''}
-            </div>
-            <div style={{ width: `${metrics.aware_breakdown.reserve_percentage}%`, background: '#dc2626' }}>
-              {metrics.aware_breakdown.reserve_percentage > 5 ? `Reserve ${metrics.aware_breakdown.reserve_percentage}%` : ''}
-            </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1.8fr) minmax(210px, .7fr)',
+              gap: 14,
+              alignItems: 'center',
+              marginTop: 14,
+            }}
+          >
+            <AwareStackedBar breakdown={metrics.aware_breakdown} />
+            <AwareRadialGauge
+              accessPercentage={metrics.aware_breakdown.access_percentage}
+              meetsTarget={metrics.aware_breakdown.meets_who_access_target}
+              subtitle={metrics.aware_breakdown.who_benchmark}
+            />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginTop: 14 }}>
-            {metrics.metrics.map((m) => (
-              <div key={m.metric_code} className="kpiTile">
+            {metrics.metrics.map((m, idx) => (
+              <AnimatedMetricCard key={m.metric_code} index={idx} className="kpiTile">
                 <span className="eyebrow">{m.category}</span>
                 <div style={{ fontWeight: 700, fontSize: 12, marginTop: 3 }}>{m.name}</div>
                 <strong style={{ display: 'block', fontSize: 22, margin: '6px 0 4px' }}>
-                  {m.value ?? '—'} {m.unit}
+                  {m.value != null ? (
+                    <AnimatedNumber
+                      value={m.value}
+                      decimals={Number.isInteger(m.value) ? 0 : 1}
+                      suffix={m.unit ? ` ${m.unit}` : ''}
+                    />
+                  ) : (
+                    '—'
+                  )}
                 </strong>
                 <div style={{ fontSize: 10, color: 'var(--muted)', display: 'flex', justifyContent: 'space-between' }}>
                   <span>Target: {m.target_benchmark || 'N/A'}</span>
@@ -693,7 +719,7 @@ export function StewardshipWorkspace({
                     {m.benchmark_met ? 'Met' : 'Watch'}
                   </b>
                 </div>
-              </div>
+              </AnimatedMetricCard>
             ))}
           </div>
 

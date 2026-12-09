@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Activity,
   Building2,
@@ -15,6 +16,7 @@ import {
 import { apiFetch, setCsrfToken, type AuthUser } from './authApi';
 import { AuthHeader } from './components/AuthHeader';
 import { LoginForm } from './components/LoginForm';
+import { AnimatedPageStage, INSTITUTIONAL_EASE, LivePulseDot } from './components/MotionPrimitives';
 import {
   getAuthorizedWorkspaces,
   getDefaultPathForUser,
@@ -95,7 +97,6 @@ function App() {
     [pathname, user],
   );
 
-  // Redirect root or workspace base path to the user's primary authorized operational route
   useEffect(() => {
     if (user && resolved && resolved.status === 'redirect' && resolved.redirectTo) {
       navigate(resolved.redirectTo, { replace: true });
@@ -128,40 +129,47 @@ function App() {
 
   if (!authChecked) {
     return (
-      <div className="app">
-        <main style={{ marginLeft: 0, width: '100%' }}>
-          <div className="panel" style={{ maxWidth: 460, margin: '80px auto', textAlign: 'center' }}>
-            <span className="eyebrow">AMRGUARD SECURITY BOUNDARY</span>
-            <h2>Validating institutional session…</h2>
-            <p className="muted">Checking session cookie, CSRF posture, and role scopes.</p>
-          </div>
-        </main>
-      </div>
+      <MotionConfig reducedMotion="user">
+        <div className="app">
+          <main style={{ marginLeft: 0, width: '100%' }}>
+            <div className="panel" style={{ maxWidth: 460, margin: '80px auto', textAlign: 'center' }}>
+              <span className="eyebrow">AMRGUARD SECURITY BOUNDARY</span>
+              <h2>Validating institutional session…</h2>
+              <p className="muted">Checking session cookie, CSRF posture, and role scopes.</p>
+            </div>
+          </main>
+        </div>
+      </MotionConfig>
     );
   }
 
   if (!user) {
-    return <LoginForm api={API} online={online} onAuthenticated={handleAuthenticated} />;
+    return (
+      <MotionConfig reducedMotion="user">
+        <LoginForm api={API} online={online} onAuthenticated={handleAuthenticated} />
+      </MotionConfig>
+    );
   }
 
-  // Fallback if an authenticated account has no active workspace role scopes
   if (authorizedWorkspaces.length === 0) {
     return (
-      <div className="app">
-        <main style={{ marginLeft: 0, width: '100%' }}>
-          <div className="panel" style={{ maxWidth: 520, margin: '80px auto', display: 'grid', gap: 14 }}>
-            <span className="eyebrow">RBAC PROVISIONING REQUIRED</span>
-            <h2>No operational workspace assigned</h2>
-            <p className="muted">
-              Account <b>{user.username || user.actor_id}</b> is authenticated, but holds no active institutional role
-              scope. Contact your facility administrator or institutional IdP coordinator.
-            </p>
-            <button type="button" className="primary" onClick={handleSignOut}>
-              Sign out
-            </button>
-          </div>
-        </main>
-      </div>
+      <MotionConfig reducedMotion="user">
+        <div className="app">
+          <main style={{ marginLeft: 0, width: '100%' }}>
+            <div className="panel" style={{ maxWidth: 520, margin: '80px auto', display: 'grid', gap: 14 }}>
+              <span className="eyebrow">RBAC PROVISIONING REQUIRED</span>
+              <h2>No operational workspace assigned</h2>
+              <p className="muted">
+                Account <b>{user.username || user.actor_id}</b> is authenticated, but holds no active institutional role
+                scope. Contact your facility administrator or institutional IdP coordinator.
+              </p>
+              <button type="button" className="primary" onClick={handleSignOut}>
+                Sign out
+              </button>
+            </div>
+          </main>
+        </div>
+      </MotionConfig>
     );
   }
 
@@ -176,206 +184,244 @@ function App() {
       : activeWorkspace.sections[0];
 
   const ActiveWorkspaceIcon = WORKSPACE_ICONS[activeWorkspace.id];
+  const stageKey =
+    resolved?.status === 'forbidden'
+      ? `forbidden:${resolved.requestedPath}`
+      : `${activeWorkspace.id}:${activeSection.id}`;
 
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
-          <div className="brandMark">
-            <ShieldCheck size={22} />
-          </div>
-          <div>
-            <strong>AMRGuard</strong>
-            <span>Institutional Stewardship Layer</span>
-          </div>
-        </div>
-
-        {/* Multi-role workspace switcher (shown ONLY when user holds >1 authorized workspace) */}
-        {authorizedWorkspaces.length > 1 ? (
-          <div className="workspaceSwitcher">
-            <span className="demoLabel" style={{ margin: '18px 4px 6px' }}>
-              AUTHORIZED WORKSPACES ({authorizedWorkspaces.length})
-            </span>
-            <div className="workspaceSwitcherList">
-              {authorizedWorkspaces.map((ws) => {
-                const Icon = WORKSPACE_ICONS[ws.id];
-                const isActive = ws.id === activeWorkspace.id && resolved?.status !== 'forbidden';
-                return (
-                  <button
-                    key={ws.id}
-                    type="button"
-                    className={`wsSwitchBtn ${isActive ? 'active' : ''}`}
-                    onClick={() => navigate(ws.sections[0]?.path || ws.basePath)}
-                  >
-                    <Icon size={14} />
-                    <span>{ws.shortLabel}</span>
-                  </button>
-                );
-              })}
+    <MotionConfig reducedMotion="user">
+      <div className="app">
+        <aside className="sidebar">
+          <div className="brand">
+            <div className="brandMark">
+              <ShieldCheck size={22} />
             </div>
-          </div>
-        ) : (
-          <div className="workspaceBadgeBox">
-            <ActiveWorkspaceIcon size={15} />
             <div>
-              <small>{activeWorkspace.eyebrow}</small>
-              <strong>{activeWorkspace.label}</strong>
+              <strong>AMRGuard</strong>
+              <span>Institutional Stewardship Layer</span>
             </div>
           </div>
-        )}
 
-        <div className="demoLabel" style={{ marginTop: 18 }}>
-          {activeWorkspace.label.toUpperCase()}
-        </div>
-
-        <nav aria-label={`${activeWorkspace.label} navigation`}>
-          {activeWorkspace.sections.map((sec) => {
-            const isActive = resolved?.status === 'authorized' && sec.id === activeSection.id;
-            return (
-              <button
-                type="button"
-                key={sec.id}
-                className={isActive ? 'active' : ''}
-                onClick={() => navigate(sec.path)}
-                title={sec.description}
-              >
-                {sec.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="sideFoot">
-          <span className={online ? 'live' : 'demoDot'} />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 600, color: '#e6f4ee', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {user.display_name || user.username}
-            </div>
-            <small style={{ display: 'block', marginLeft: 0 }}>{user.roles.join(' · ')}</small>
-          </div>
-        </div>
-      </aside>
-
-      <main>
-        <AuthHeader
-          user={user}
-          workspaceLabel={
-            resolved?.status === 'forbidden' ? 'Access Boundary' : activeWorkspace.label
-          }
-          sectionLabel={
-            resolved?.status === 'forbidden' ? 'Restricted Route' : activeSection.label
-          }
-          online={online}
-          onRefresh={() => setRefreshKey((k) => k + 1)}
-          onSignOut={handleSignOut}
-        />
-
-        {resolved?.status === 'forbidden' ? (
-          <section className="panel" style={{ maxWidth: 620, margin: '48px auto', display: 'grid', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <ShieldAlert size={24} color="#b94f4d" />
-              <div>
-                <span className="eyebrow">RBAC WORKSPACE BOUNDARY · 403</span>
-                <h2 style={{ margin: '2px 0 0' }}>Route restricted for your institutional role</h2>
+          {authorizedWorkspaces.length > 1 ? (
+            <div className="workspaceSwitcher">
+              <span className="demoLabel" style={{ margin: '18px 4px 6px' }}>
+                AUTHORIZED WORKSPACES ({authorizedWorkspaces.length})
+              </span>
+              <div className="workspaceSwitcherList">
+                {authorizedWorkspaces.map((ws) => {
+                  const Icon = WORKSPACE_ICONS[ws.id];
+                  const isActive = ws.id === activeWorkspace.id && resolved?.status !== 'forbidden';
+                  return (
+                    <button
+                      key={ws.id}
+                      type="button"
+                      className={`wsSwitchBtn ${isActive ? 'active' : ''}`}
+                      onClick={() => navigate(ws.sections[0]?.path || ws.basePath)}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="wsSwitchActivePill"
+                          className="wsSwitchPill"
+                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        />
+                      )}
+                      <span className="wsSwitchContent">
+                        <Icon size={14} />
+                        <span>{ws.shortLabel}</span>
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <p className="muted" style={{ margin: 0 }}>
-              The requested path <code>{resolved.requestedPath}</code> belongs to{' '}
-              <b>{resolved.workspace?.label || 'another institutional workspace'}</b>, which is not authorized for your
-              assigned role(s): <code>{user.roles.join(', ')}</code>. All API endpoints independently enforce this
-              boundary server-side.
-            </p>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => navigate(resolved.redirectTo || getDefaultPathForUser(user, IS_DEV), { replace: true })}
-                style={{ minHeight: 36, padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: 7 }}
-              >
-                <LockKeyhole size={14} /> Return to {activeWorkspace.label}
-              </button>
+          ) : (
+            <div className="workspaceBadgeBox">
+              <ActiveWorkspaceIcon size={15} />
+              <div>
+                <small>{activeWorkspace.eyebrow}</small>
+                <strong>{activeWorkspace.label}</strong>
+              </div>
             </div>
-          </section>
-        ) : (
-          <>
-            {activeWorkspace.id === 'pharmacy' && (
-              <PharmacyWorkspace
-                api={API}
-                user={user}
-                activeSection={activeSection.id}
-                refreshKey={refreshKey}
-                onNotify={notify}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
+          )}
 
-            {activeWorkspace.id === 'prescriber' && (
-              <PrescriberWorkspace
-                api={API}
-                user={user}
-                activeSection={activeSection.id}
-                refreshKey={refreshKey}
-                isDev={IS_DEV}
-                onNotify={notify}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-
-            {activeWorkspace.id === 'stewardship' && (
-              <StewardshipWorkspace
-                api={API}
-                user={user}
-                activeSection={activeSection.id}
-                refreshKey={refreshKey}
-                onNotify={notify}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-
-            {activeWorkspace.id === 'facility-admin' && (
-              <FacilityAdminWorkspace
-                api={API}
-                user={user}
-                activeSection={activeSection.id}
-                refreshKey={refreshKey}
-                onNotify={notify}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-
-            {activeWorkspace.id === 'national' && (
-              <NationalIntelligenceWorkspace
-                api={API}
-                user={user}
-                activeSection={activeSection.id}
-                refreshKey={refreshKey}
-                onNotify={notify}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-
-            {activeWorkspace.id === 'platform' && (
-              <PlatformAdminWorkspace
-                api={API}
-                user={user}
-                activeSection={activeSection.id}
-                refreshKey={refreshKey}
-                isDev={IS_DEV}
-                onNotify={notify}
-                onUnauthorized={handleUnauthorized}
-              />
-            )}
-          </>
-        )}
-
-        {toast && (
-          <div className="toast" onClick={() => setToast('')} role="status">
-            <CheckCircle2 size={16} />
-            <span>{toast}</span>
+          <div className="demoLabel" style={{ marginTop: 18 }}>
+            {activeWorkspace.label.toUpperCase()}
           </div>
-        )}
-      </main>
-    </div>
+
+          <nav aria-label={`${activeWorkspace.label} navigation`}>
+            {activeWorkspace.sections.map((sec) => {
+              const isActive = resolved?.status === 'authorized' && sec.id === activeSection.id;
+              return (
+                <button
+                  type="button"
+                  key={sec.id}
+                  className={isActive ? 'active' : ''}
+                  onClick={() => navigate(sec.path)}
+                  title={sec.description}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebarActivePill"
+                      className="sidebarActivePill"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className="sidebarNavLabel">{sec.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="sideFoot">
+            <LivePulseDot active={online} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600, color: '#e6f4ee', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {user.display_name || user.username}
+              </div>
+              <small style={{ display: 'block', marginLeft: 0 }}>{user.roles.join(' · ')}</small>
+            </div>
+          </div>
+        </aside>
+
+        <main>
+          <AuthHeader
+            user={user}
+            workspaceLabel={
+              resolved?.status === 'forbidden' ? 'Access Boundary' : activeWorkspace.label
+            }
+            sectionLabel={
+              resolved?.status === 'forbidden' ? 'Restricted Route' : activeSection.label
+            }
+            online={online}
+            onRefresh={() => setRefreshKey((k) => k + 1)}
+            onSignOut={handleSignOut}
+          />
+
+          <AnimatePresence mode="wait">
+            <AnimatedPageStage stageKey={stageKey}>
+              {resolved?.status === 'forbidden' ? (
+                <section className="panel" style={{ maxWidth: 620, margin: '48px auto', display: 'grid', gap: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <ShieldAlert size={24} color="#b94f4d" />
+                    <div>
+                      <span className="eyebrow">RBAC WORKSPACE BOUNDARY · 403</span>
+                      <h2 style={{ margin: '2px 0 0' }}>Route restricted for your institutional role</h2>
+                    </div>
+                  </div>
+                  <p className="muted" style={{ margin: 0 }}>
+                    The requested path <code>{resolved.requestedPath}</code> belongs to{' '}
+                    <b>{resolved.workspace?.label || 'another institutional workspace'}</b>, which is not authorized for
+                    your assigned role(s): <code>{user.roles.join(', ')}</code>. All API endpoints independently enforce
+                    this boundary server-side.
+                  </p>
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <button
+                      type="button"
+                      className="primary"
+                      onClick={() =>
+                        navigate(resolved.redirectTo || getDefaultPathForUser(user, IS_DEV), { replace: true })
+                      }
+                      style={{ minHeight: 36, padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: 7 }}
+                    >
+                      <LockKeyhole size={14} /> Return to {activeWorkspace.label}
+                    </button>
+                  </div>
+                </section>
+              ) : (
+                <>
+                  {activeWorkspace.id === 'pharmacy' && (
+                    <PharmacyWorkspace
+                      api={API}
+                      user={user}
+                      activeSection={activeSection.id}
+                      refreshKey={refreshKey}
+                      onNotify={notify}
+                      onUnauthorized={handleUnauthorized}
+                    />
+                  )}
+
+                  {activeWorkspace.id === 'prescriber' && (
+                    <PrescriberWorkspace
+                      api={API}
+                      user={user}
+                      activeSection={activeSection.id}
+                      refreshKey={refreshKey}
+                      isDev={IS_DEV}
+                      onNotify={notify}
+                      onUnauthorized={handleUnauthorized}
+                    />
+                  )}
+
+                  {activeWorkspace.id === 'stewardship' && (
+                    <StewardshipWorkspace
+                      api={API}
+                      user={user}
+                      activeSection={activeSection.id}
+                      refreshKey={refreshKey}
+                      onNotify={notify}
+                      onUnauthorized={handleUnauthorized}
+                    />
+                  )}
+
+                  {activeWorkspace.id === 'facility-admin' && (
+                    <FacilityAdminWorkspace
+                      api={API}
+                      user={user}
+                      activeSection={activeSection.id}
+                      refreshKey={refreshKey}
+                      onNotify={notify}
+                      onUnauthorized={handleUnauthorized}
+                    />
+                  )}
+
+                  {activeWorkspace.id === 'national' && (
+                    <NationalIntelligenceWorkspace
+                      api={API}
+                      user={user}
+                      activeSection={activeSection.id}
+                      refreshKey={refreshKey}
+                      onNotify={notify}
+                      onUnauthorized={handleUnauthorized}
+                    />
+                  )}
+
+                  {activeWorkspace.id === 'platform' && (
+                    <PlatformAdminWorkspace
+                      api={API}
+                      user={user}
+                      activeSection={activeSection.id}
+                      refreshKey={refreshKey}
+                      isDev={IS_DEV}
+                      onNotify={notify}
+                      onUnauthorized={handleUnauthorized}
+                    />
+                  )}
+                </>
+              )}
+            </AnimatedPageStage>
+          </AnimatePresence>
+
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                key="amr-toast"
+                className="toast"
+                onClick={() => setToast('')}
+                role="status"
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, scale: 0.96 }}
+                transition={{ duration: 0.2, ease: INSTITUTIONAL_EASE }}
+              >
+                <CheckCircle2 size={16} />
+                <span>{toast}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
+    </MotionConfig>
   );
 }
 

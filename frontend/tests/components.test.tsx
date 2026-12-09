@@ -4,8 +4,22 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { AuthUser } from '../src/authApi';
 import { AuthHeader } from '../src/components/AuthHeader';
+import {
+  AwareRadialGauge,
+  AwareStackedBar,
+  DistrictSurveillanceChart,
+  FacilityComparisonChart,
+  PlatformTelemetryChart,
+  PrescriptionFlowChart,
+} from '../src/components/DashboardCharts';
 import { DispensingWorkstation } from '../src/components/DispensingWorkstation';
 import { LoginForm } from '../src/components/LoginForm';
+import {
+  AnimatedMetricCard,
+  AnimatedNumber,
+  LivePulseDot,
+  SkeletonMetricGrid,
+} from '../src/components/MotionPrimitives';
 import { ServiceClientsPanel } from '../src/components/ServiceClientsPanel';
 import { StaffAndFacilityAdminPanel } from '../src/components/StaffAndFacilityAdminPanel';
 import type { OperationalBatch, OperationalRx, Pharmacy } from '../src/types';
@@ -180,5 +194,117 @@ describe('Role-Scoped Institutional React Components', () => {
     assert.match(html, /Partner Service Clients &amp; Key Rotation/);
     assert.match(html, /Provision Scoped Service Client/);
     assert.match(html, /Create Client &amp; Issue Key/);
+  });
+
+  it('Tier 1 & Tier 2 motion primitives render tabular numbers, skeletons, and live pulses safely in SSR', () => {
+    const numHtml = renderToStaticMarkup(
+      React.createElement(AnimatedNumber, { value: 84.5, decimals: 1, suffix: '%' }),
+    );
+    assert.match(numHtml, /tabularNums/);
+    assert.match(numHtml, /84\.5%/);
+
+    const skelHtml = renderToStaticMarkup(React.createElement(SkeletonMetricGrid, { count: 4 }));
+    assert.match(skelHtml, /aria-busy="true"/);
+    assert.match(skelHtml, /skeletonShimmer/);
+
+    const cardHtml = renderToStaticMarkup(
+      React.createElement(
+        AnimatedMetricCard,
+        { index: 1 },
+        React.createElement(LivePulseDot, { active: true, label: 'Online' }),
+      ),
+    );
+    assert.match(cardHtml, /livePulse/);
+    assert.match(cardHtml, /Online/);
+  });
+
+  it('Tier 3 animated SVG and Recharts clinical charts render safely with accessible labels', () => {
+    const gaugeHtml = renderToStaticMarkup(
+      React.createElement(AwareRadialGauge, {
+        accessPercentage: 68.4,
+        meetsTarget: true,
+        subtitle: 'WHO ≥60% Target',
+      }),
+    );
+    assert.match(gaugeHtml, /awareRingArc/);
+    assert.match(gaugeHtml, /68\.4%/);
+
+    const barHtml = renderToStaticMarkup(
+      React.createElement(AwareStackedBar, {
+        breakdown: {
+          access_percentage: 68,
+          watch_percentage: 27,
+          reserve_percentage: 5,
+          access_count: 68,
+          watch_count: 27,
+          reserve_count: 5,
+        },
+      }),
+    );
+    assert.match(barHtml, /Access 68%/);
+    assert.match(barHtml, /Watch 27%/);
+
+    const facHtml = renderToStaticMarkup(
+      React.createElement(FacilityComparisonChart, {
+        facilities: [
+          {
+            facility_code: 'FAC-KGL-001',
+            facility_name: 'AMRGuard Demo Hospital',
+            district: 'Gasabo',
+            prescriptions: 24,
+            reconciliation_rate: 88,
+            review_completion_rate: 75,
+          },
+        ],
+      }),
+    );
+    assert.match(facHtml, /Facility comparison chart/);
+
+    const distHtml = renderToStaticMarkup(
+      React.createElement(DistrictSurveillanceChart, {
+        rows: [
+          {
+            district: 'Gasabo',
+            total_orders: 12,
+            total_units: 180,
+            total_dot: 60,
+            aware_counts: { ACCESS: 10, WATCH: null, RESERVE: 0, DISCOURAGED: 0 },
+            cell_suppression_applied: true,
+          },
+        ],
+      }),
+    );
+    assert.match(distHtml, /AWaRe Orders/);
+    assert.match(distHtml, /Days of Therapy \(DOT\)/);
+
+    const flowHtml = renderToStaticMarkup(
+      React.createElement(PrescriptionFlowChart, {
+        summary: {
+          prescriptions: 20,
+          validated: 18,
+          blocked: 2,
+          dispensing_transactions: 15,
+          units_dispensed: 225,
+          active_batches: 4,
+          prescriptions_with_dispense: 15,
+        },
+      }),
+    );
+    assert.match(flowHtml, /Prescription and dispensing flow chart/);
+
+    const platHtml = renderToStaticMarkup(
+      React.createElement(PlatformTelemetryChart, {
+        metrics: {
+          prescriptions_total: 20,
+          dispenses_total: 15,
+          active_batches: 4,
+          outbox_pending: 2,
+          outbox_dead_letter: 0,
+          auth_failures_total: 1,
+          active_pharmacies: 2,
+        },
+      }),
+    );
+    assert.match(platHtml, /Platform telemetry bar chart/);
   });
 });

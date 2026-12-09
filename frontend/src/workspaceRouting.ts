@@ -375,14 +375,29 @@ export function useBrowserPath() {
 
   const navigate = useCallback((to: string, options?: { replace?: boolean }) => {
     if (typeof window === 'undefined') return;
-    if (window.location.pathname !== to) {
-      if (options?.replace) {
-        window.history.replaceState(null, '', to);
-      } else {
-        window.history.pushState(null, '', to);
+    const commit = () => {
+      if (window.location.pathname !== to) {
+        if (options?.replace) {
+          window.history.replaceState(null, '', to);
+        } else {
+          window.history.pushState(null, '', to);
+        }
       }
+      setPathname(to);
+    };
+
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => { finished: Promise<void> };
+    };
+
+    if (!options?.replace && !prefersReduced && typeof doc.startViewTransition === 'function') {
+      doc.startViewTransition(commit);
+    } else {
+      commit();
     }
-    setPathname(to);
   }, []);
 
   return { pathname, navigate };

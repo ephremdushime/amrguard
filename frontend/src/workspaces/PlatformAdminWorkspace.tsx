@@ -14,6 +14,13 @@ import {
 } from 'lucide-react';
 import { apiFetch, type AuthUser } from '../authApi';
 import { AuditTrailPanel } from '../components/AuditTrailPanel';
+import { PlatformTelemetryChart } from '../components/DashboardCharts';
+import {
+  AnimatedMetricCard,
+  AnimatedNumber,
+  LivePulseDot,
+  SkeletonMetricGrid,
+} from '../components/MotionPrimitives';
 import { OfflineReconciliationPanel } from '../components/OfflineReconciliationPanel';
 import { QuarantineCataloguePanel } from '../components/QuarantineCataloguePanel';
 import { ServiceClientsPanel } from '../components/ServiceClientsPanel';
@@ -375,57 +382,84 @@ export function PlatformAdminWorkspace({
           </p>
         </div>
         <span className="sourceBadge">
-          <span className={dbReady ? 'live' : 'demoDot'} />
+          <LivePulseDot active={dbReady} />
           {dbReady ? 'Database Ready' : 'Database Degraded'} · v{meta?.version || '0.7.0'}
         </span>
       </div>
 
-      <div className="metricGrid">
-        <div className="metric">
-          <div className="metricIcon">
-            <Server size={16} />
-          </div>
-          <span>Auth Mode</span>
-          <strong style={{ fontSize: 15 }}>{meta?.auth_mode || '—'}</strong>
+      {!metricsJson ? (
+        <SkeletonMetricGrid count={6} />
+      ) : (
+        <div className="metricGrid">
+          <AnimatedMetricCard index={0}>
+            <div className="metricIcon">
+              <Server size={16} />
+            </div>
+            <span>Auth Mode</span>
+            <strong style={{ fontSize: 15 }}>{meta?.auth_mode || '—'}</strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={1}>
+            <div className="metricIcon">
+              <Activity size={16} />
+            </div>
+            <span>Total Orders / Dispenses</span>
+            <strong>
+              <AnimatedNumber value={metricsJson.prescriptions_total} /> / <AnimatedNumber value={metricsJson.dispenses_total} />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={2}>
+            <div className="metricIcon">
+              <Cpu size={16} />
+            </div>
+            <span>Outbox Pending</span>
+            <strong>
+              <AnimatedNumber value={metricsJson.outbox_pending} />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={3}>
+            <div className="metricIcon">
+              <ShieldAlert size={16} />
+            </div>
+            <span>Outbox Dead-Letter</span>
+            <strong>
+              <AnimatedNumber value={metricsJson.outbox_dead_letter} />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={4}>
+            <div className="metricIcon">
+              <ShieldCheck size={16} />
+            </div>
+            <span>Auth / Authz Failures</span>
+            <strong>
+              <AnimatedNumber value={metricsJson.auth_failures_total} />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={5}>
+            <div className="metricIcon">
+              <Network size={16} />
+            </div>
+            <span>Active Pharmacies</span>
+            <strong>
+              <AnimatedNumber value={metricsJson.active_pharmacies} />
+            </strong>
+          </AnimatedMetricCard>
         </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <Activity size={16} />
+      )}
+
+      {metricsJson && (
+        <section className="panel">
+          <div className="panelHead">
+            <div>
+              <span className="eyebrow">REAL-TIME OPERATIONAL TELEMETRY</span>
+              <h2>Platform Throughput, Queue Depth & Security Events</h2>
+            </div>
+            <span className="statusPill">OpenMetrics Live</span>
           </div>
-          <span>Total Orders / Dispenses</span>
-          <strong>
-            {metricsJson ? `${metricsJson.prescriptions_total} / ${metricsJson.dispenses_total}` : '—'}
-          </strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <Cpu size={16} />
+          <div style={{ marginTop: 10 }}>
+            <PlatformTelemetryChart metrics={metricsJson} />
           </div>
-          <span>Outbox Pending</span>
-          <strong>{metricsJson?.outbox_pending ?? 0}</strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <ShieldAlert size={16} />
-          </div>
-          <span>Outbox Dead-Letter</span>
-          <strong>{metricsJson?.outbox_dead_letter ?? 0}</strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <ShieldCheck size={16} />
-          </div>
-          <span>Auth / Authz Failures</span>
-          <strong>{metricsJson?.auth_failures_total ?? 0}</strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <Network size={16} />
-          </div>
-          <span>Active Pharmacies</span>
-          <strong>{metricsJson?.active_pharmacies ?? pharmacies.length}</strong>
-        </div>
-      </div>
+        </section>
+      )}
 
       <div className="twoCol" style={{ margin: 0, maxWidth: 'none' }}>
         <section className="panel">

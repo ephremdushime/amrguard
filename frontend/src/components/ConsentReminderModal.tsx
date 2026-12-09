@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BellRing, CheckCircle2, ShieldCheck, TriangleAlert, X } from 'lucide-react';
 import { apiFetch } from '../authApi';
+import { INSTITUTIONAL_EASE } from './MotionPrimitives';
 
 interface ConsentReminderModalProps {
   api: string;
@@ -29,8 +31,6 @@ export function ConsentReminderModal({
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,30 +89,43 @@ export function ConsentReminderModal({
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        padding: 16,
-      }}
-    >
-      <div
-        className="panel"
-        style={{
-          maxWidth: 500,
-          width: '100%',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          position: 'relative',
-          padding: 24,
-          borderRadius: 12,
-        }}
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="consent-modal-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(16, 42, 38, 0.5)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: 16,
+          }}
+        >
+          <motion.div
+            key="consent-modal-dialog"
+            initial={{ opacity: 0, scale: 0.96, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ duration: 0.22, ease: INSTITUTIONAL_EASE }}
+            className="panel"
+            style={{
+              maxWidth: 500,
+              width: '100%',
+              maxHeight: '90vh',
+              overflowY: 'auto',
+              position: 'relative',
+              padding: 24,
+              borderRadius: 12,
+            }}
+          >
         <button
           type="button"
           onClick={onClose}
@@ -245,7 +258,9 @@ export function ConsentReminderModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

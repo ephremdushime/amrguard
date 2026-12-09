@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   AlertTriangle,
   BookOpen,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../authApi';
 import type { MedicineMappingItem, QuarantineInboxItem } from '../types';
+import { AnimatedListItem, SkeletonTable } from './MotionPrimitives';
 
 interface QuarantineCataloguePanelProps {
   api: string;
@@ -189,81 +191,86 @@ export function QuarantineCataloguePanel({
         </div>
 
         <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-          {items.length ? (
-            items.map((item) => (
-              <div
-                key={item.id}
-                className={`reviewItem ${item.status === 'QUARANTINED' ? 'reviewPending' : ''}`}
-                style={{ gridTemplateColumns: '1fr', gap: 8 }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span className="statusPill">{item.status}</span>
-                    <strong>
-                      #{item.id} · {item.source_system} · {item.event_type}
-                    </strong>
-                    <code>{item.external_id}</code>
+          {loading && items.length === 0 ? (
+            <SkeletonTable rows={3} columns={4} />
+          ) : items.length ? (
+            <AnimatePresence mode="popLayout">
+              {items.map((item) => (
+                <AnimatedListItem
+                  itemKey={item.id}
+                  key={item.id}
+                  className={`reviewItem ${item.status === 'QUARANTINED' ? 'reviewPending' : ''}`}
+                  style={{ gridTemplateColumns: '1fr', gap: 8 }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span className="statusPill">{item.status}</span>
+                      <strong>
+                        #{item.id} · {item.source_system} · {item.event_type}
+                      </strong>
+                      <code>{item.external_id}</code>
+                    </div>
+                    <small>{formatDate(item.created_at)}</small>
                   </div>
-                  <small>{formatDate(item.created_at)}</small>
-                </div>
 
-                <div style={{ fontSize: '12px', color: 'var(--ink)' }}>
-                  <ShieldAlert size={13} style={{ verticalAlign: 'middle', marginRight: 5, color: 'var(--amber)' }} />
-                  {item.quarantine_reason}
-                  {item.unresolved_code && (
-                    <>
-                      {' '}
-                      · Unresolved code: <code>{item.unresolved_code}</code>
-                    </>
+                  <div style={{ fontSize: '12px', color: 'var(--ink)' }}>
+                    <ShieldAlert size={13} style={{ verticalAlign: 'middle', marginRight: 5, color: 'var(--amber)' }} />
+                    {item.quarantine_reason}
+                    {item.unresolved_code && (
+                      <>
+                        {' '}
+                        · Unresolved code: <code>{item.unresolved_code}</code>
+                      </>
+                    )}
+                  </div>
+
+                  {item.resolution_notes && (
+                    <small>
+                      Resolution notes: <b>{item.resolution_notes}</b> ({formatDate(item.resolved_at)})
+                    </small>
                   )}
-                </div>
 
-                {item.resolution_notes && (
-                  <small>
-                    Resolution notes: <b>{item.resolution_notes}</b> ({formatDate(item.resolved_at)})
-                  </small>
-                )}
-
-                {item.status === 'QUARANTINED' && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
-                    <input
-                      type="text"
-                      placeholder="Resolution notes (e.g. mapped AMX_LOCAL -> AMX500CAP)…"
-                      value={notesById[item.id] || ''}
-                      onChange={(e) => setNotesById((prev) => ({ ...prev, [item.id]: e.target.value }))}
-                      style={{ flex: '1 1 260px', padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 6 }}
-                    />
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={busyId === item.id}
-                      onClick={() => resolveEntry(item.id, 'REPLAY')}
-                      style={{ minHeight: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                    >
-                      <RotateCcw size={13} /> Replay Payload
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === item.id}
-                      onClick={() => resolveEntry(item.id, 'REJECT')}
-                      style={{
-                        minHeight: 34,
-                        padding: '0 12px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        border: '1px solid #ebc6bd',
-                        borderRadius: 6,
-                        background: '#fbefec',
-                        color: '#a34d46',
-                      }}
-                    >
-                      <XCircle size={13} /> Reject
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))
+                  {item.status === 'QUARANTINED' && (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 4 }}>
+                      <input
+                        type="text"
+                        placeholder="Resolution notes (e.g. mapped AMX_LOCAL -> AMX500CAP)…"
+                        value={notesById[item.id] || ''}
+                        onChange={(e) => setNotesById((prev) => ({ ...prev, [item.id]: e.target.value }))}
+                        style={{ flex: '1 1 260px', padding: '7px 10px', border: '1px solid var(--line)', borderRadius: 6 }}
+                      />
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={busyId === item.id}
+                        onClick={() => resolveEntry(item.id, 'REPLAY')}
+                        style={{ minHeight: 34, padding: '0 12px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                      >
+                        <RotateCcw size={13} /> Replay Payload
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === item.id}
+                        onClick={() => resolveEntry(item.id, 'REJECT')}
+                        style={{
+                          minHeight: 34,
+                          padding: '0 12px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          border: '1px solid #ebc6bd',
+                          borderRadius: 6,
+                          background: '#fbefec',
+                          color: '#a34d46',
+                        }}
+                      >
+                        <XCircle size={13} /> Reject
+                      </button>
+                    </div>
+                  )}
+                </AnimatedListItem>
+              ))}
+            </AnimatePresence>
           ) : (
             <div className="emptyState">
               <span>

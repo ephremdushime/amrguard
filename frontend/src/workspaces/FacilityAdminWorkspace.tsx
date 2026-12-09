@@ -11,6 +11,12 @@ import {
 } from 'lucide-react';
 import { apiFetch, type AuthUser } from '../authApi';
 import { AuditTrailPanel } from '../components/AuditTrailPanel';
+import { FacilityComparisonChart, PrescriptionFlowChart } from '../components/DashboardCharts';
+import {
+  AnimatedMetricCard,
+  AnimatedNumber,
+  SkeletonMetricGrid,
+} from '../components/MotionPrimitives';
 import { OfflineReconciliationPanel } from '../components/OfflineReconciliationPanel';
 import { QuarantineCataloguePanel } from '../components/QuarantineCataloguePanel';
 import { StaffAndFacilityAdminPanel } from '../components/StaffAndFacilityAdminPanel';
@@ -265,52 +271,106 @@ export function FacilityAdminWorkspace({
         </span>
       </div>
 
-      <div className="metricGrid">
-        <div className="metric">
-          <div className="metricIcon">
-            <ShieldCheck size={16} />
-          </div>
-          <span>Validation Rate</span>
-          <strong>{validationRate}%</strong>
+      {!summary ? (
+        <SkeletonMetricGrid count={6} />
+      ) : (
+        <div className="metricGrid">
+          <AnimatedMetricCard index={0}>
+            <div className="metricIcon">
+              <ShieldCheck size={16} />
+            </div>
+            <span>Validation Rate</span>
+            <strong>
+              <AnimatedNumber value={validationRate} suffix="%" />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={1}>
+            <div className="metricIcon">
+              <GitBranch size={16} />
+            </div>
+            <span>Rx Reconciliation</span>
+            <strong>
+              <AnimatedNumber value={summary.prescription_dispense_reconciliation_rate ?? 0} decimals={1} suffix="%" />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={2}>
+            <div className="metricIcon">
+              <TriangleAlert size={16} />
+            </div>
+            <span>Blocked Orders</span>
+            <strong>
+              <AnimatedNumber value={summary.blocked} />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={3}>
+            <div className="metricIcon">
+              <Activity size={16} />
+            </div>
+            <span>Review Completion</span>
+            <strong>
+              <AnimatedNumber value={summary.stewardship_review_completion_rate ?? 0} decimals={1} suffix="%" />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={4}>
+            <div className="metricIcon">
+              <Network size={16} />
+            </div>
+            <span>Outbox Pending / DLQ</span>
+            <strong>
+              {telemetry ? (
+                <>
+                  <AnimatedNumber value={telemetry.outbox_pending} /> / <AnimatedNumber value={telemetry.outbox_dead_letter} />
+                </>
+              ) : (
+                '—'
+              )}
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={5}>
+            <div className="metricIcon">
+              <Building2 size={16} />
+            </div>
+            <span>Active Pharmacies</span>
+            <strong>
+              <AnimatedNumber value={pharmacies.filter((p) => p.active).length} />
+            </strong>
+          </AnimatedMetricCard>
         </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <GitBranch size={16} />
-          </div>
-          <span>Rx Reconciliation</span>
-          <strong>{summary?.prescription_dispense_reconciliation_rate ?? 0}%</strong>
+      )}
+
+      {summary && (
+        <div className="twoCol" style={{ margin: 0, maxWidth: 'none' }}>
+          <section className="panel">
+            <div className="panelHead">
+              <div>
+                <span className="eyebrow">TRANSACTION PIPELINE</span>
+                <h2>Prescription-to-Dispense Flow</h2>
+              </div>
+              <span className="statusPill">Live Operational</span>
+            </div>
+            <div style={{ marginTop: 10 }}>
+              <PrescriptionFlowChart summary={summary} />
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panelHead">
+              <div>
+                <span className="eyebrow">BENCHMARK VISUALIZATION</span>
+                <h2>Reconciliation vs. Stewardship Completion</h2>
+              </div>
+              <span className="statusPill">80% reference</span>
+            </div>
+            <div style={{ marginTop: 10 }}>
+              {facilities.length ? (
+                <FacilityComparisonChart facilities={facilities} />
+              ) : (
+                <p className="muted">Facility comparison chart appears once site orders are recorded.</p>
+              )}
+            </div>
+          </section>
         </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <TriangleAlert size={16} />
-          </div>
-          <span>Blocked Orders</span>
-          <strong>{summary?.blocked ?? 0}</strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <Activity size={16} />
-          </div>
-          <span>Review Completion</span>
-          <strong>{summary?.stewardship_review_completion_rate ?? 0}%</strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <Network size={16} />
-          </div>
-          <span>Outbox Pending / DLQ</span>
-          <strong>
-            {telemetry ? `${telemetry.outbox_pending} / ${telemetry.outbox_dead_letter}` : '—'}
-          </strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <Building2 size={16} />
-          </div>
-          <span>Active Pharmacies</span>
-          <strong>{pharmacies.filter((p) => p.active).length}</strong>
-        </div>
-      </div>
+      )}
 
       <div className="twoCol" style={{ margin: 0, maxWidth: 'none' }}>
         <section className="panel">

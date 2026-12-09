@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Boxes, CheckCircle2, CloudOff, FileCheck2, ShieldCheck, Truck } from 'lucide-react';
 import { apiFetch, type AuthUser } from '../authApi';
 import { DispensingWorkstation } from '../components/DispensingWorkstation';
+import {
+  AnimatedMetricCard,
+  AnimatedNumber,
+  SkeletonMetricGrid,
+} from '../components/MotionPrimitives';
 import { OfflineReconciliationPanel } from '../components/OfflineReconciliationPanel';
 import { PrescriptionQueue } from '../components/PrescriptionQueue';
 import { TraceabilityView } from '../components/TraceabilityView';
@@ -43,6 +48,7 @@ export function PharmacyWorkspace({
   const [verified, setVerified] = useState(false);
   const [dispensedByItem, setDispensedByItem] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const loadWorkspaceData = useCallback(async () => {
     try {
@@ -83,6 +89,8 @@ export function PharmacyWorkspace({
       setTransactions(txList);
     } catch {
       onNotify('Unable to refresh pharmacy operational data');
+    } finally {
+      setInitialLoading(false);
     }
   }, [api, isPharmacist, onNotify, onUnauthorized]);
 
@@ -254,36 +262,46 @@ export function PharmacyWorkspace({
         </span>
       </div>
 
-      <div className="metricGrid four">
-        <div className="metric">
-          <div className="metricIcon">
-            <FileCheck2 size={16} />
-          </div>
-          <span>Actionable Orders</span>
-          <strong>{actionableCount}</strong>
+      {initialLoading ? (
+        <SkeletonMetricGrid count={4} />
+      ) : (
+        <div className="metricGrid four">
+          <AnimatedMetricCard index={0}>
+            <div className="metricIcon">
+              <FileCheck2 size={16} />
+            </div>
+            <span>Actionable Orders</span>
+            <strong>
+              <AnimatedNumber value={actionableCount} />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={1}>
+            <div className="metricIcon">
+              <Boxes size={16} />
+            </div>
+            <span>In-Date Stock Batches</span>
+            <strong>
+              <AnimatedNumber value={activeBatchesCount} />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={2}>
+            <div className="metricIcon">
+              <CheckCircle2 size={16} />
+            </div>
+            <span>{isPharmacist ? 'Recorded Dispenses' : 'Scoped Pharmacies'}</span>
+            <strong>
+              <AnimatedNumber value={isPharmacist ? transactions.length : pharmacies.length} />
+            </strong>
+          </AnimatedMetricCard>
+          <AnimatedMetricCard index={3}>
+            <div className="metricIcon">
+              <Truck size={16} />
+            </div>
+            <span>Inventory Authority</span>
+            <strong style={{ fontSize: 13 }}>RMS Reconciled</strong>
+          </AnimatedMetricCard>
         </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <Boxes size={16} />
-          </div>
-          <span>In-Date Stock Batches</span>
-          <strong>{activeBatchesCount}</strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <CheckCircle2 size={16} />
-          </div>
-          <span>{isPharmacist ? 'Recorded Dispenses' : 'Scoped Pharmacies'}</span>
-          <strong>{isPharmacist ? transactions.length : pharmacies.length}</strong>
-        </div>
-        <div className="metric">
-          <div className="metricIcon">
-            <Truck size={16} />
-          </div>
-          <span>Inventory Authority</span>
-          <strong style={{ fontSize: 13 }}>RMS Reconciled</strong>
-        </div>
-      </div>
+      )}
 
       <div className="dispensingLayout" style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 340px) 1fr', gap: 16 }}>
         <PrescriptionQueue

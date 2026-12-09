@@ -11,6 +11,18 @@ import {
 } from 'lucide-react';
 import { apiFetch, type AuthUser } from '../authApi';
 import { AIAssistPanel } from '../components/AIAssistPanel';
+import {
+  AwareRadialGauge,
+  AwareStackedBar,
+  DistrictSurveillanceChart,
+  FacilityComparisonChart,
+} from '../components/DashboardCharts';
+import {
+  AnimatedMetricCard,
+  AnimatedNumber,
+  SkeletonMetricGrid,
+  SkeletonTable,
+} from '../components/MotionPrimitives';
 import type {
   FacilityMeasure,
   GovernedMetricsResponse,
@@ -137,36 +149,63 @@ export function NationalIntelligenceWorkspace({
           </span>
         </div>
 
-        <div className="metricGrid four">
-          <div className="metric">
-            <div className="metricIcon">
-              <ShieldCheck size={16} />
-            </div>
-            <span>Aggregate Orders</span>
-            <strong>{summary?.prescriptions ?? 0}</strong>
+        {!summary ? (
+          <SkeletonMetricGrid count={4} />
+        ) : (
+          <div className="metricGrid four">
+            <AnimatedMetricCard index={0}>
+              <div className="metricIcon">
+                <ShieldCheck size={16} />
+              </div>
+              <span>Aggregate Orders</span>
+              <strong>
+                <AnimatedNumber value={summary.prescriptions} />
+              </strong>
+            </AnimatedMetricCard>
+            <AnimatedMetricCard index={1}>
+              <div className="metricIcon">
+                <Activity size={16} />
+              </div>
+              <span>Dispense Reconciliation</span>
+              <strong>
+                <AnimatedNumber value={summary.prescription_dispense_reconciliation_rate ?? 0} decimals={1} suffix="%" />
+              </strong>
+            </AnimatedMetricCard>
+            <AnimatedMetricCard index={2}>
+              <div className="metricIcon">
+                <TriangleAlert size={16} />
+              </div>
+              <span>Quantity Discrepancies</span>
+              <strong>
+                <AnimatedNumber value={summary.blocked} />
+              </strong>
+            </AnimatedMetricCard>
+            <AnimatedMetricCard index={3}>
+              <div className="metricIcon">
+                <Globe2 size={16} />
+              </div>
+              <span>Review Completion</span>
+              <strong>
+                <AnimatedNumber value={summary.stewardship_review_completion_rate ?? 0} decimals={1} suffix="%" />
+              </strong>
+            </AnimatedMetricCard>
           </div>
-          <div className="metric">
-            <div className="metricIcon">
-              <Activity size={16} />
+        )}
+
+        {facilities.length > 0 && (
+          <section className="panel">
+            <div className="panelHead">
+              <div>
+                <span className="eyebrow">CROSS-FACILITY BENCHMARKING</span>
+                <h2>Reconciliation vs. Stewardship Review Completion</h2>
+              </div>
+              <span className="statusPill">80% reference line</span>
             </div>
-            <span>Dispense Reconciliation</span>
-            <strong>{summary?.prescription_dispense_reconciliation_rate ?? 0}%</strong>
-          </div>
-          <div className="metric">
-            <div className="metricIcon">
-              <TriangleAlert size={16} />
+            <div style={{ marginTop: 10 }}>
+              <FacilityComparisonChart facilities={facilities} />
             </div>
-            <span>Quantity Discrepancies</span>
-            <strong>{summary?.blocked ?? 0}</strong>
-          </div>
-          <div className="metric">
-            <div className="metricIcon">
-              <Globe2 size={16} />
-            </div>
-            <span>Review Completion</span>
-            <strong>{summary?.stewardship_review_completion_rate ?? 0}%</strong>
-          </div>
-        </div>
+          </section>
+        )}
 
         {metrics && (
           <section className="panel">
@@ -409,34 +448,47 @@ export function NationalIntelligenceWorkspace({
         </div>
       </section>
 
-      {surveillance && (
+      {survLoading && !surveillance ? (
+        <div style={{ display: 'grid', gap: 14 }}>
+          <SkeletonMetricGrid count={4} />
+          <section className="panel">
+            <SkeletonTable rows={4} columns={6} />
+          </section>
+        </div>
+      ) : surveillance ? (
         <>
           <div className="metricGrid four">
-            <div className="metric">
+            <AnimatedMetricCard index={0}>
               <span>Evaluated Orders</span>
-              <strong>{surveillance.national_summary.total_evaluated_orders}</strong>
-            </div>
-            <div className="metric">
+              <strong>
+                <AnimatedNumber value={surveillance.national_summary.total_evaluated_orders} />
+              </strong>
+            </AnimatedMetricCard>
+            <AnimatedMetricCard index={1}>
               <span>Total Units Consumed</span>
-              <strong>{surveillance.national_summary.total_units_consumed}</strong>
-            </div>
-            <div className="metric">
+              <strong>
+                <AnimatedNumber value={surveillance.national_summary.total_units_consumed} />
+              </strong>
+            </AnimatedMetricCard>
+            <AnimatedMetricCard index={2}>
               <span>Estimated Days of Therapy (DOT)</span>
-              <strong>{surveillance.national_summary.total_estimated_dot}</strong>
-            </div>
-            <div className="metric">
+              <strong>
+                <AnimatedNumber value={surveillance.national_summary.total_estimated_dot} />
+              </strong>
+            </AnimatedMetricCard>
+            <AnimatedMetricCard index={3}>
               <span>WHO Access Share (Target ≥60%)</span>
               <strong
                 style={{
                   color: surveillance.national_summary.meets_who_access_benchmark ? '#16a34a' : '#d97706',
                 }}
               >
-                {surveillance.national_summary.access_percentage}%
+                <AnimatedNumber value={surveillance.national_summary.access_percentage} decimals={1} suffix="%" />
               </strong>
-            </div>
+            </AnimatedMetricCard>
           </div>
 
-          <section className="panel">
+          <section className="panel" style={{ display: 'grid', gap: 16 }}>
             <div className="panelHead">
               <div>
                 <span className="eyebrow">WHO AWARE NATIONAL PROPORTION</span>
@@ -450,25 +502,45 @@ export function NationalIntelligenceWorkspace({
               </span>
             </div>
 
-            <div className="awareBar" style={{ marginTop: 14 }}>
-              <div style={{ width: `${surveillance.national_summary.access_percentage}%`, background: '#16a34a' }}>
-                {surveillance.national_summary.access_percentage > 8
-                  ? `Access ${surveillance.national_summary.access_percentage}%`
-                  : ''}
-              </div>
-              <div style={{ width: `${surveillance.national_summary.watch_percentage}%`, background: '#f59e0b' }}>
-                {surveillance.national_summary.watch_percentage > 8
-                  ? `Watch ${surveillance.national_summary.watch_percentage}%`
-                  : ''}
-              </div>
-              <div style={{ width: `${surveillance.national_summary.reserve_percentage}%`, background: '#dc2626' }}>
-                {surveillance.national_summary.reserve_percentage > 5
-                  ? `Reserve ${surveillance.national_summary.reserve_percentage}%`
-                  : ''}
-              </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1.8fr) minmax(210px, .7fr)',
+                gap: 14,
+                alignItems: 'center',
+              }}
+            >
+              <AwareStackedBar
+                breakdown={{
+                  access_percentage: surveillance.national_summary.access_percentage,
+                  watch_percentage: surveillance.national_summary.watch_percentage,
+                  reserve_percentage: surveillance.national_summary.reserve_percentage,
+                  access_count: surveillance.district_breakdowns.reduce(
+                    (s, r) => s + (r.aware_counts.ACCESS ?? 0),
+                    0,
+                  ),
+                  watch_count: surveillance.district_breakdowns.reduce(
+                    (s, r) => s + (r.aware_counts.WATCH ?? 0),
+                    0,
+                  ),
+                  reserve_count: surveillance.district_breakdowns.reduce(
+                    (s, r) => s + (r.aware_counts.RESERVE ?? 0),
+                    0,
+                  ),
+                }}
+              />
+              <AwareRadialGauge
+                accessPercentage={surveillance.national_summary.access_percentage}
+                meetsTarget={surveillance.national_summary.meets_who_access_benchmark}
+                subtitle="WHO GLASS ≥60% Access"
+              />
             </div>
 
-            <div style={{ marginTop: 16 }}>
+            {surveillance.district_breakdowns.length > 0 && (
+              <DistrictSurveillanceChart rows={surveillance.district_breakdowns} />
+            )}
+
+            <div>
               {surveillance.district_breakdowns.length ? (
                 <table className="dataTable">
                   <thead>
@@ -518,7 +590,7 @@ export function NationalIntelligenceWorkspace({
               )}
             </div>
 
-            <div className="notice" style={{ marginTop: 14 }}>
+            <div className="notice" style={{ marginTop: 0 }}>
               <LockKeyhole size={15} />
               <span>
                 <strong>Methodology:</strong> {surveillance.methodology.standard}. National Analyst scope enforces
@@ -528,7 +600,7 @@ export function NationalIntelligenceWorkspace({
             </div>
           </section>
         </>
-      )}
+      ) : null}
     </div>
   );
 }

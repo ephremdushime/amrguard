@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   BellRing,
   CheckCircle2,
@@ -16,6 +17,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { apiFetch, type AuthUser } from '../authApi';
 import { AIAssistPanel } from '../components/AIAssistPanel';
 import { ConsentReminderModal } from '../components/ConsentReminderModal';
+import { AnimatedListItem } from '../components/MotionPrimitives';
 import { PrescriptionQueue } from '../components/PrescriptionQueue';
 import type { OperationalRx, PrescriptionOrder, StewardshipAlertItem } from '../types';
 
@@ -275,30 +277,33 @@ export function PrescriberWorkspace({
           <div className="reviewGrid">
             <div className="reviewList" style={{ maxHeight: 420, overflowY: 'auto' }}>
               {alerts.length ? (
-                alerts.map((a) => (
-                  <div
-                    key={a.alert_id}
-                    className={`reviewItem ${a.status === 'OPEN' ? 'reviewPending' : ''}`}
-                    style={{
-                      cursor: 'pointer',
-                      borderColor: selectedAlert?.alert_id === a.alert_id ? 'var(--green)' : undefined,
-                    }}
-                    onClick={() => setSelectedAlert(a)}
-                  >
-                    <span className="statusPill">{a.severity}</span>
-                    <div>
-                      <strong>
-                        {a.rule_code} · Rx #{a.prescription_id}
-                      </strong>
-                      <small style={{ display: 'block', marginTop: 3 }}>{a.message}</small>
-                      {a.disposition_outcome && (
-                        <span className="reviewOutcome">
-                          Disposition: <b>{a.disposition_outcome}</b> · {a.disposition_reason}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))
+                <AnimatePresence mode="popLayout">
+                  {alerts.map((a) => (
+                    <AnimatedListItem
+                      itemKey={a.alert_id}
+                      key={a.alert_id}
+                      className={`reviewItem ${a.status === 'OPEN' ? 'reviewPending' : ''}`}
+                      style={{
+                        cursor: 'pointer',
+                        borderColor: selectedAlert?.alert_id === a.alert_id ? 'var(--green)' : undefined,
+                      }}
+                      onClick={() => setSelectedAlert(a)}
+                    >
+                      <span className="statusPill">{a.severity}</span>
+                      <div>
+                        <strong>
+                          {a.rule_code} · Rx #{a.prescription_id}
+                        </strong>
+                        <small style={{ display: 'block', marginTop: 3 }}>{a.message}</small>
+                        {a.disposition_outcome && (
+                          <span className="reviewOutcome">
+                            Disposition: <b>{a.disposition_outcome}</b> · {a.disposition_reason}
+                          </span>
+                        )}
+                      </div>
+                    </AnimatedListItem>
+                  ))}
+                </AnimatePresence>
               ) : (
                 <div className="emptyState">
                   <span>

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { CheckCircle2, FileSearch, Filter, Layers, Search } from 'lucide-react';
 import type { OperationalRx } from '../types';
+import { INSTITUTIONAL_EASE } from './MotionPrimitives';
 
 interface PrescriptionQueueProps {
   prescriptions: OperationalRx[];
@@ -79,53 +81,60 @@ export function PrescriptionQueue({
 
       <div className="queueList" style={{ maxHeight: 520, overflowY: 'auto' }}>
         {filtered.length ? (
-          filtered.map((order) => {
-            const isSelected = selectedRx?.id === order.id;
-            const totalItems = order.items.length;
-            const primaryItem = order.items[0];
+          <AnimatePresence mode="popLayout">
+            {filtered.map((order) => {
+              const isSelected = selectedRx?.id === order.id;
+              const totalItems = order.items.length;
+              const primaryItem = order.items[0];
 
-            return (
-              <button
-                type="button"
-                className={`queueRow ${isSelected ? 'selected' : ''}`}
-                key={order.id}
-                onClick={() => onSelect(order)}
-                style={{ textAlign: 'left', width: '100%' }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className={`queueStatus status-${order.status.toLowerCase()}`}>{order.status}</span>
-                  {totalItems > 1 && (
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 3,
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        background: 'var(--bg-subtle, #f1f5f9)',
-                        padding: '2px 6px',
-                        borderRadius: 4,
-                      }}
-                    >
-                      <Layers size={11} /> {totalItems} items
+              return (
+                <motion.button
+                  layout="position"
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.98 }}
+                  transition={{ duration: 0.18, ease: INSTITUTIONAL_EASE }}
+                  type="button"
+                  className={`queueRow ${isSelected ? 'selected' : ''}`}
+                  key={order.id}
+                  onClick={() => onSelect(order)}
+                  style={{ textAlign: 'left', width: '100%' }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span className={`queueStatus status-${order.status.toLowerCase()}`}>{order.status}</span>
+                    {totalItems > 1 && (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 3,
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          background: 'var(--bg-subtle, #f1f5f9)',
+                          padding: '2px 6px',
+                          borderRadius: 4,
+                        }}
+                      >
+                        <Layers size={11} /> {totalItems} items
+                      </span>
+                    )}
+                  </div>
+
+                  <strong>{order.code}</strong>
+
+                  {primaryItem && (
+                    <span>
+                      {primaryItem.antibiotic} {primaryItem.strength} · {primaryItem.authorized_quantity} units
                     </span>
                   )}
-                </div>
 
-                <strong>{order.code}</strong>
-
-                {primaryItem && (
-                  <span>
-                    {primaryItem.antibiotic} {primaryItem.strength} · {primaryItem.authorized_quantity} units
-                  </span>
-                )}
-
-                <small>
-                  {order.patient_reference} · {order.facility.name} · Source {order.external_id}
-                </small>
-              </button>
-            );
-          })
+                  <small>
+                    {order.patient_reference} · {order.facility.name} · Source {order.external_id}
+                  </small>
+                </motion.button>
+              );
+            })}
+          </AnimatePresence>
         ) : (
           <div className="emptyState">
             <span>
