@@ -36,13 +36,13 @@ def upgrade():
         sa.Column('withdrawn_by_user_id', sa.Integer(), sa.ForeignKey('users.id'), nullable=True),
         sa.Column('withdrawal_reason', sa.String(255), nullable=True),
     )
-    op.create_index('ix_consent_records_patient_ref', 'consent_records', ['patient_reference'])
+    op.create_index('ix_consent_records_patient_reference', 'consent_records', ['patient_reference'])
     op.create_index('ix_consent_records_purpose', 'consent_records', ['purpose'])
-    op.create_index('ix_consent_records_phone_hash', 'consent_records', ['recipient_phone_hash'])
+    op.create_index('ix_consent_records_recipient_phone_hash', 'consent_records', ['recipient_phone_hash'])
     op.create_index('ix_consent_records_status', 'consent_records', ['status'])
     op.create_index('ix_consent_records_facility_id', 'consent_records', ['facility_id'])
-    op.create_index('ix_consent_records_captured_by', 'consent_records', ['captured_by_user_id'])
-    op.create_index('ix_consent_records_withdrawn_by', 'consent_records', ['withdrawn_by_user_id'])
+    op.create_index('ix_consent_records_captured_by_user_id', 'consent_records', ['captured_by_user_id'])
+    op.create_index('ix_consent_records_withdrawn_by_user_id', 'consent_records', ['withdrawn_by_user_id'])
 
     # 2. Reminder Schedules
     op.create_table(
@@ -63,9 +63,9 @@ def upgrade():
         sa.Column('cancellation_reason', sa.String(255), nullable=True),
     )
     op.create_index('ix_reminder_schedules_prescription_id', 'reminder_schedules', ['prescription_id'])
-    op.create_index('ix_reminder_schedules_item_id', 'reminder_schedules', ['prescription_item_id'])
-    op.create_index('ix_reminder_schedules_patient_ref', 'reminder_schedules', ['patient_reference'])
-    op.create_index('ix_reminder_schedules_consent_id', 'reminder_schedules', ['consent_record_id'])
+    op.create_index('ix_reminder_schedules_prescription_item_id', 'reminder_schedules', ['prescription_item_id'])
+    op.create_index('ix_reminder_schedules_patient_reference', 'reminder_schedules', ['patient_reference'])
+    op.create_index('ix_reminder_schedules_consent_record_id', 'reminder_schedules', ['consent_record_id'])
     op.create_index('ix_reminder_schedules_status', 'reminder_schedules', ['status'])
 
     # 3. Reminder Occurrences
@@ -108,12 +108,13 @@ def upgrade():
         sa.Column('last_error', sa.Text(), nullable=True),
     )
     op.create_index('ix_message_outbox_occurrence_id', 'message_outbox', ['occurrence_id'])
-    op.create_index('ix_message_outbox_consent_id', 'message_outbox', ['consent_record_id'])
-    op.create_index('ix_message_outbox_dest_hash', 'message_outbox', ['destination_hash'])
+    op.create_index('ix_message_outbox_consent_record_id', 'message_outbox', ['consent_record_id'])
+    op.create_index('ix_message_outbox_destination_hash', 'message_outbox', ['destination_hash'])
     op.create_index('ix_message_outbox_status', 'message_outbox', ['status'])
-    op.create_index('ix_message_outbox_next_attempt', 'message_outbox', ['next_attempt_at'])
     op.create_index('ix_message_outbox_lease_token', 'message_outbox', ['lease_token'])
-    op.create_index('ix_message_outbox_provider_msg_id', 'message_outbox', ['provider_message_id'])
+    op.create_index('ix_message_outbox_lease_expires_at', 'message_outbox', ['lease_expires_at'])
+    op.create_index('ix_message_outbox_next_attempt_at', 'message_outbox', ['next_attempt_at'])
+    op.create_index('ix_message_outbox_provider_message_id', 'message_outbox', ['provider_message_id'])
 
     # 5. Message Delivery Events (Receipt verification)
     op.create_table(
@@ -127,7 +128,7 @@ def upgrade():
         sa.Column('received_at', sa.DateTime(timezone=True), nullable=False),
     )
     op.create_index('ix_message_delivery_events_outbox_id', 'message_delivery_events', ['outbox_id'])
-    op.create_index('ix_message_delivery_events_provider_msg_id', 'message_delivery_events', ['provider_message_id'])
+    op.create_index('ix_message_delivery_events_provider_message_id', 'message_delivery_events', ['provider_message_id'])
     op.create_index('ix_message_delivery_events_event_type', 'message_delivery_events', ['event_type'])
 
 

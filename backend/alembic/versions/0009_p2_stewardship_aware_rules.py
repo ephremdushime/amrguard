@@ -19,7 +19,7 @@ def upgrade():
     op.create_table(
         'who_aware_classifications',
         sa.Column('id', sa.Integer(), primary_key=True),
-        sa.Column('antibiotic_code', sa.String(50), nullable=False, unique=True),
+        sa.Column('antibiotic_code', sa.String(50), nullable=False),
         sa.Column('generic_name', sa.String(200), nullable=False),
         sa.Column('category', sa.String(20), nullable=False),  # ACCESS, WATCH, RESERVE, DISCOURAGED
         sa.Column('atc_code', sa.String(20), nullable=True),
@@ -28,14 +28,14 @@ def upgrade():
         sa.Column('clinical_notes', sa.Text(), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
     )
-    op.create_index('ix_who_aware_antibiotic_code', 'who_aware_classifications', ['antibiotic_code'])
-    op.create_index('ix_who_aware_category', 'who_aware_classifications', ['category'])
+    op.create_index('ix_who_aware_classifications_antibiotic_code', 'who_aware_classifications', ['antibiotic_code'], unique=True)
+    op.create_index('ix_who_aware_classifications_category', 'who_aware_classifications', ['category'])
 
     # 2. Metric Definitions (Stewardship KPI Dictionary)
     op.create_table(
         'metric_definitions',
         sa.Column('id', sa.Integer(), primary_key=True),
-        sa.Column('metric_code', sa.String(60), nullable=False, unique=True),
+        sa.Column('metric_code', sa.String(60), nullable=False),
         sa.Column('name', sa.String(150), nullable=False),
         sa.Column('description', sa.Text(), nullable=False),
         sa.Column('category', sa.String(50), nullable=False),
@@ -48,14 +48,14 @@ def upgrade():
         sa.Column('version', sa.String(20), nullable=False, server_default='1.0'),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
     )
-    op.create_index('ix_metric_definitions_code', 'metric_definitions', ['metric_code'])
+    op.create_index('ix_metric_definitions_metric_code', 'metric_definitions', ['metric_code'], unique=True)
     op.create_index('ix_metric_definitions_category', 'metric_definitions', ['category'])
 
     # 3. Governed Stewardship Rules
     op.create_table(
         'stewardship_rules',
         sa.Column('id', sa.Integer(), primary_key=True),
-        sa.Column('rule_code', sa.String(60), nullable=False, unique=True),
+        sa.Column('rule_code', sa.String(60), nullable=False),
         sa.Column('title', sa.String(150), nullable=False),
         sa.Column('description', sa.Text(), nullable=False),
         sa.Column('category', sa.String(50), nullable=False),  # DOSAGE, DURATION, AWARE_RESTRICTION, INDICATION_MISMATCH
@@ -64,7 +64,7 @@ def upgrade():
         sa.Column('aware_category', sa.String(20), nullable=True),
         sa.Column('max_duration_days', sa.Integer(), nullable=True),
         sa.Column('max_daily_dose', sa.Numeric(12, 3), nullable=True),
-        sa.Column('requires_specialist_approval', sa.Boolean(), nullable=False, server_default=sa.text('false')),
+        sa.Column('requires_specialist_approval', sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column('version', sa.Integer(), nullable=False, server_default='1'),
         sa.Column('status', sa.String(20), nullable=False, server_default='ACTIVE'),  # ACTIVE, DRAFT, SUPERSEDED, REVOKED
         sa.Column('effective_start_date', sa.Date(), nullable=False),
@@ -74,14 +74,14 @@ def upgrade():
         sa.Column('clinical_rationale', sa.Text(), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
     )
-    op.create_index('ix_stewardship_rules_code', 'stewardship_rules', ['rule_code'])
+    op.create_index('ix_stewardship_rules_rule_code', 'stewardship_rules', ['rule_code'], unique=True)
     op.create_index('ix_stewardship_rules_status', 'stewardship_rules', ['status'])
 
     # 4. Structured Stewardship Alerts & Dispositions
     op.create_table(
         'stewardship_alerts',
         sa.Column('id', sa.Integer(), primary_key=True),
-        sa.Column('alert_id', sa.String(60), nullable=False, unique=True),
+        sa.Column('alert_id', sa.String(60), nullable=False),
         sa.Column('prescription_id', sa.Integer(), sa.ForeignKey('prescriptions.id'), nullable=False),
         sa.Column('prescription_item_id', sa.Integer(), sa.ForeignKey('prescription_items.id'), nullable=True),
         sa.Column('rule_id', sa.Integer(), sa.ForeignKey('stewardship_rules.id'), nullable=False),
@@ -96,7 +96,9 @@ def upgrade():
         sa.Column('disposition_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
     )
-    op.create_index('ix_stewardship_alerts_rx', 'stewardship_alerts', ['prescription_id'])
+    op.create_index('ix_stewardship_alerts_alert_id', 'stewardship_alerts', ['alert_id'], unique=True)
+    op.create_index('ix_stewardship_alerts_prescription_id', 'stewardship_alerts', ['prescription_id'])
+    op.create_index('ix_stewardship_alerts_rule_id', 'stewardship_alerts', ['rule_id'])
     op.create_index('ix_stewardship_alerts_status', 'stewardship_alerts', ['status'])
 
 

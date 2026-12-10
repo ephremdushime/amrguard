@@ -337,7 +337,7 @@ class PrescriptionItem(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     prescription_id: Mapped[int] = mapped_column(ForeignKey('prescriptions.id'), index=True)
     antibiotic_id: Mapped[int] = mapped_column(ForeignKey('antibiotics.id'))
-    formulation_id: Mapped[int | None] = mapped_column(ForeignKey('formulations.id'), nullable=True)
+    formulation_id: Mapped[int | None] = mapped_column(ForeignKey('formulations.id'), index=True, nullable=True)
     dose: Mapped[Decimal] = mapped_column(Numeric(12, 3))
     dose_unit: Mapped[str | None] = mapped_column(String(50), nullable=True)
     frequency_per_day: Mapped[Decimal] = mapped_column(Numeric(8, 2))

@@ -3246,6 +3246,26 @@ def dispense(
     if not rx:
         raise HTTPException(404, 'Prescription not found')
 
+    # Re-check idempotency key after acquiring the Prescription row lock so concurrent
+    # duplicate submissions that waited on FOR UPDATE cleanly replay instead of failing
+    # credential/status checks once the winning transaction commits.
+    prior = db.scalar(
+        select(DispensingTransaction).where(DispensingTransaction.idempotency_key == request.idempotency_key)
+    )
+    if prior:
+        if prior.pharmacy_id != request.pharmacy_id:
+            audit_authz_denied(
+                db,
+                principal,
+                action='dispense_replay',
+                entity_type='DispensingTransaction',
+                entity_id=prior.transaction_id,
+                pharmacy_id=request.pharmacy_id,
+                reason='idempotency_key_cross_pharmacy_conflict',
+            )
+            raise HTTPException(409, 'Idempotency key was already used for a different dispensing request')
+        return _build_dispense_replay_response(prior, prescription_id, request, db)
+
     pharmacy = db.get(Pharmacy, request.pharmacy_id)
     if not pharmacy or not pharmacy.active:
         raise HTTPException(403, 'Pharmacy is not active')

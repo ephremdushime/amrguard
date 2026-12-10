@@ -20,8 +20,8 @@ def upgrade():
         sa.Column('aware_category', sa.String(50), nullable=False, server_default='ACCESS'),
         sa.Column('active', sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+        sa.UniqueConstraint('coding_system', 'code', name='uq_medicine_concepts_system_code'),
     )
-    op.create_index('ix_medicine_concepts_system_code', 'medicine_concepts', ['coding_system', 'code'], unique=True)
     op.create_index('ix_medicine_concepts_code', 'medicine_concepts', ['code'])
 
     op.create_table(
@@ -39,7 +39,7 @@ def upgrade():
         sa.Column('active', sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index('ix_formulations_concept_id', 'formulations', ['medicine_concept_id'])
+    op.create_index('ix_formulations_medicine_concept_id', 'formulations', ['medicine_concept_id'])
 
     op.create_table(
         'medicine_mappings',
@@ -54,9 +54,9 @@ def upgrade():
         sa.Column('approved_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('active', sa.Boolean(), nullable=False, server_default=sa.true()),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+        sa.UniqueConstraint('source_system', 'source_code', name='uq_medicine_mappings_source_code'),
     )
-    op.create_index('uq_medicine_mappings_source_code', 'medicine_mappings', ['source_system', 'source_code'], unique=True)
-    op.create_index('ix_medicine_mappings_concept_id', 'medicine_mappings', ['medicine_concept_id'])
+    op.create_index('ix_medicine_mappings_medicine_concept_id', 'medicine_mappings', ['medicine_concept_id'])
 
     # 2. Integration Inbox / Quarantine Queue
     op.create_table(
@@ -75,8 +75,9 @@ def upgrade():
         sa.Column('resolved_by_user_id', sa.Integer(), sa.ForeignKey('users.id'), nullable=True),
         sa.Column('resolution_notes', sa.Text(), nullable=True),
     )
+    op.create_index('ix_integration_inbox_source_system', 'integration_inbox', ['source_system'])
+    op.create_index('ix_integration_inbox_external_id', 'integration_inbox', ['external_id'])
     op.create_index('ix_integration_inbox_status', 'integration_inbox', ['status'])
-    op.create_index('ix_integration_inbox_source_external', 'integration_inbox', ['source_system', 'external_id'])
 
     # 3. Alter PrescriptionItem for formulation-aware dosage model
     with op.batch_alter_table('prescription_items') as batch:
@@ -103,7 +104,7 @@ def upgrade():
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     )
     op.create_index('ix_dispensing_items_transaction_id', 'dispensing_items', ['transaction_id'])
-    op.create_index('ix_dispensing_items_item_id', 'dispensing_items', ['prescription_item_id'])
+    op.create_index('ix_dispensing_items_prescription_item_id', 'dispensing_items', ['prescription_item_id'])
 
     op.create_table(
         'dispensing_batch_links',
@@ -113,12 +114,12 @@ def upgrade():
         sa.Column('quantity', sa.Integer(), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     )
-    op.create_index('ix_dispensing_batch_links_item_id', 'dispensing_batch_links', ['dispensing_item_id'])
+    op.create_index('ix_dispensing_batch_links_dispensing_item_id', 'dispensing_batch_links', ['dispensing_item_id'])
     op.create_index('ix_dispensing_batch_links_batch_id', 'dispensing_batch_links', ['batch_id'])
 
     with op.batch_alter_table('dispensing_transactions') as batch:
         batch.add_column(sa.Column('reconciliation_status', sa.String(50), nullable=False, server_default='PENDING_RECONCILIATION'))
-        batch.create_index('ix_dispensing_transactions_recon_status', ['reconciliation_status'])
+        batch.create_index('ix_dispensing_transactions_reconciliation_status', ['reconciliation_status'])
 
     # 5. Integration Outbox
     op.create_table(
@@ -137,15 +138,15 @@ def upgrade():
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
         sa.Column('dispatched_at', sa.DateTime(timezone=True), nullable=True),
     )
+    op.create_index('ix_integration_outbox_destination_system', 'integration_outbox', ['destination_system'])
     op.create_index('ix_integration_outbox_status', 'integration_outbox', ['status'])
-    op.create_index('ix_integration_outbox_dest_status', 'integration_outbox', ['destination_system', 'status'])
 
 
 def downgrade():
     op.drop_table('integration_outbox')
 
     with op.batch_alter_table('dispensing_transactions') as batch:
-        batch.drop_index('ix_dispensing_transactions_recon_status')
+        batch.drop_index('ix_dispensing_transactions_reconciliation_status')
         batch.drop_column('reconciliation_status')
 
     op.drop_table('dispensing_batch_links')
