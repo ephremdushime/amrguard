@@ -568,9 +568,10 @@ def test_api_offline_dispense_queue_and_reconcile_routes():
 # 5. Automated Disaster Recovery Rehearsal Drill Validation
 # =============================================================================
 
-def test_disaster_recovery_backup_and_restore_drill():
+def test_disaster_recovery_backup_and_restore_drill(tmp_path):
     """Verifies automated DR drill execution, SHA-256 calculation, and RPO/RTO validation."""
-    report = run_backup_restore_drill(backup_dir='backups')
+    db_file = str(engine.url.database or 'test_amrguard.db')
+    report = run_backup_restore_drill(db_path=db_file, backup_dir=str(tmp_path / 'backups'))
     assert report['drill_status'] == 'SUCCESS'
     assert 'COMPLIANT' in report['rpo_compliance']
     assert 'COMPLIANT' in report['rto_compliance']

@@ -29,9 +29,11 @@ def run_backup_restore_drill(db_path: str = 'amrguard.db', backup_dir: str = 'ba
     # 1. Check source database
     src_file = Path(db_path)
     if not src_file.exists():
-        # Fallback to backend/amrguard.db or create synthetic demo file if running in root
-        if Path('backend/amrguard.db').exists():
-            src_file = Path('backend/amrguard.db')
+        # Fallback to standard local/test SQLite paths before creating a synthetic drill file
+        for candidate in (Path('backend/amrguard.db'), Path('test_amrguard.db'), Path('backend/test_amrguard.db')):
+            if candidate.exists():
+                src_file = candidate
+                break
         else:
             print(f"[!] Source database {db_path} not found. Creating test database...")
             conn = sqlite3.connect(str(src_file))
