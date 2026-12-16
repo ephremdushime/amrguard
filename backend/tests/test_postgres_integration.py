@@ -13,6 +13,7 @@ from alembic import command as alembic_command
 from alembic.config import Config as AlembicConfig
 import pytest
 from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.exc import DatabaseError, IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -25,12 +26,15 @@ pytestmark = pytest.mark.skipif(
 
 
 def _assert_safe_disposable_test_url(url: str) -> None:
-    lowered = url.lower()
-    if not lowered.startswith('postgresql'):
+    parsed = make_url(url)
+    if not parsed.drivername.lower().startswith('postgresql'):
         raise RuntimeError('POSTGRES_TEST_DATABASE_URL must be a PostgreSQL URL')
-    if 'prod' in lowered:
-        raise RuntimeError('Refusing to run PostgreSQL integration tests against any URL containing "prod"')
-    if 'test' not in lowered:
+    target_parts = ' '.join(
+        part.lower() for part in (parsed.host or '', parsed.database or '', parsed.username or '') if part
+    )
+    if 'prod' in target_parts:
+        raise RuntimeError('Refusing to run PostgreSQL integration tests against any target containing "prod"')
+    if 'test' not in (parsed.database or '').lower():
         raise RuntimeError('POSTGRES_TEST_DATABASE_URL must explicitly target a disposable "*test*" database')
 
 

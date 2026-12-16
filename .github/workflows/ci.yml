@@ -15,7 +15,7 @@ jobs:
         env:
           POSTGRES_DB: amrguard_test
           POSTGRES_USER: amrguard_test
-          POSTGRES_PASSWORD: synthetic_ci_password_not_for_prod_01
+          POSTGRES_PASSWORD: synthetic_ci_ephemeral_test_pw_01
         ports:
           - 5432:5432
         options: >-
@@ -36,7 +36,7 @@ jobs:
         working-directory: backend
         env:
           APP_ENV: test
-          DATABASE_URL: postgresql+psycopg://amrguard_test:synthetic_ci_password_not_for_prod_01@127.0.0.1:5432/amrguard_test
+          DATABASE_URL: postgresql+psycopg://amrguard_test:synthetic_ci_ephemeral_test_pw_01@127.0.0.1:5432/amrguard_test
           CREDENTIAL_HMAC_SECRET: synthetic-ci-hmac-secret-at-least-32-chars-long-001
         run: |
           alembic upgrade head
@@ -48,7 +48,7 @@ jobs:
       - name: Run backend security, API, and PostgreSQL concurrency tests
         env:
           APP_ENV: test
-          POSTGRES_TEST_DATABASE_URL: postgresql+psycopg://amrguard_test:synthetic_ci_password_not_for_prod_01@127.0.0.1:5432/amrguard_test
+          POSTGRES_TEST_DATABASE_URL: postgresql+psycopg://amrguard_test:synthetic_ci_ephemeral_test_pw_01@127.0.0.1:5432/amrguard_test
         run: pytest backend/tests -v
 
   frontend:
